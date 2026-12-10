@@ -1,0 +1,82 @@
+name: "Релиз TikTeam 1.2.53 для Windows — плеер, рулетка, стили и гид"
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-client-1.2.53.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tikteam-client-release-1.2.53
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'etologin/Tikteam-site' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: etologin/Tikteam-site
+      RELEASE_TAG: client-v1.2.53
+    steps:
+      - name: Require successful independent Defender scan for the pinned client
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/etologin/Tikteam-site/actions/runs/48644848774 > defender-run.json
+          jq -e '.conclusion == "success" and .head_sha == "c54c2d9a04367f0c4ef7a9b6c9547182c655543c" and .path == ".github/workflows/verify-client-1.2.53.yml"' defender-run.json > /dev/null
+
+      - name: Download and verify exact published installer, signed metadata and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --retry 2 --output TikTeam.Setup.exe https://updates.tikteam.live/TikTeam.Setup.exe
+          curl --fail --show-error --silent --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 30 --retry 2 --output release.json https://updates.tikteam.live/v1/subscriber/windows-x64/latest
+          curl --fail --show-error --silent --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 600 --retry 2 --output client-6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip https://updates.tikteam.live/packages/6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip
+          test "$(stat -c %s TikTeam.Setup.exe)" = 117371881
+          test "$(stat -c %s client-6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip)" = 991756555
+          printf '%s  %s\n' 7a894efba319ce573888bf170a37e6db050cb267fef099549a6ddada7ae829e4 TikTeam.Setup.exe 4809f1584f2cef8b1e5ca0bda712b466f171a45b817419884451972ba9bfc636 release.json 6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52 client-6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip | sha256sum --check --strict
+
+      - name: Publish release assets and verify mirror roundtrip
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          TikTeam 1.2.53 for Windows 10/11 (64-bit).
+
+          Обновлены плеер и рулетка TikTeam. В TikDonate можно выбирать стили виджетов и настраивать цвет и форму полосы сбора. В приложении появился гид по началу работы.
+          Обновление с 1.2.52 содержит 56 изменённых или новых файлов (116.3 МБ).
+
+          Installer: 117371881 bytes.
+          SHA256: 7a894efba319ce573888bf170a37e6db050cb267fef099549a6ddada7ae829e4
+          Client archive SHA256: 6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52
+          Client source: 4cd9170073356d8c0890f946a49a2ece984ae116
+          NOTES
+          if ! gh release view "$RELEASE_TAG" --json tagName > /dev/null; then
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft --latest=false --title 'TikTeam 1.2.53 для Windows — плеер, рулетка, стили и гид' --notes-file release-notes.md
+          fi
+          gh release view "$RELEASE_TAG" --json assets,isDraft > release-state.json
+          jq -e 'all(.assets[]; .name == "TikTeam.Setup.exe" or .name == "release.json" or .name == "client-6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip")' release-state.json > /dev/null
+          for asset in TikTeam.Setup.exe release.json client-6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip; do
+            if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' release-state.json > /dev/null; then
+              gh release upload "$RELEASE_TAG" "$asset"
+            fi
+          done
+          mkdir verified-roundtrip
+          gh release download "$RELEASE_TAG" --dir verified-roundtrip
+          cd verified-roundtrip
+          test "$(stat -c %s TikTeam.Setup.exe)" = 117371881
+          test "$(stat -c %s client-6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip)" = 991756555
+          printf '%s  %s\n' 7a894efba319ce573888bf170a37e6db050cb267fef099549a6ddada7ae829e4 TikTeam.Setup.exe 4809f1584f2cef8b1e5ca0bda712b466f171a45b817419884451972ba9bfc636 release.json 6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52 client-6e6642f8c61e3ce2bc06a0a821b47e0a595fb314bee27fe613ce601cc620ce52.zip | sha256sum --check --strict
+          cd ..
+          if jq -e '.isDraft' release-state.json > /dev/null; then
+            gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest=true
+          fi
+          gh release view "$RELEASE_TAG" --json url --jq '.url' >> "$GITHUB_STEP_SUMMARY"
