@@ -39,7 +39,15 @@ jobs:
           }
           Fetch-Pinned $env:FEED_URL $manifest $env:OLD_ENVELOPE
           Fetch-Pinned "https://updates.tikteam.live/packages/$($env:OLD_PACKAGE).zip" $payload $env:OLD_PACKAGE
-          Fetch-Pinned "https://updates.tikteam.live/installers/$($env:OLD_SETUP).exe" $setup $env:OLD_SETUP
+          $archive = [IO.Compression.ZipFile]::OpenRead($payload)
+          try {
+            $entry = $archive.GetEntry('TikTeam.Setup.exe')
+            if (-not $entry) { throw 'The verified 1.2.54 package has no setup helper' }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $setup)
+          } finally {
+            $archive.Dispose()
+          }
+          if ((Get-FileHash -LiteralPath $setup).Hash -ne $env:OLD_SETUP) { throw 'Old updater pin mismatch' }
           $install = Start-Process -FilePath $setup -ArgumentList @('--install','--root',('"{0}"' -f $root),'--manifest',('"{0}"' -f $manifest),'--package',('"{0}"' -f $payload)) -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "1.2.54 installation failed: $($install.ExitCode)" }
           $active = Get-Content -LiteralPath (Join-Path $root 'active.json') -Raw | ConvertFrom-Json
