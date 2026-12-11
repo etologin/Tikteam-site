@@ -1,0 +1,134 @@
+name: TikTeam 1.2.54 to 1.2.55 upgrade smoke test
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/smoke-client-1.2.55.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      OLD_ID: b4dffeda07b205e2489c68dee300a6b072e5bd3ffd3360670dab5709b274ddb7
+      NEW_ID: bb1f04e8c3f9aadc8add6e5e30fbf8b7be1a4dafb2c01362040fc574ec14b041
+      OLD_ENVELOPE: 1ea27de4f3bba0db96e8d66b3181958a276b7be5b4b6efe08e98f7ce8d63ce78
+      NEW_ENVELOPE: 57520fa6546bb85eb25abdbd43a3a62103665e6db4285e7b9ce75b26027e7057
+      OLD_PACKAGE: c5ec2f967fe2cf36a71d4d0b8ec78600822d4a73c8d44578f8329d1a94aba477
+      OLD_SETUP: 045393a08b7474024741829299b044ca69b26a89e857fe1beffa8f400856614f
+      NEW_SETUP: 58a75fd38c7638a3470544daee289568c431a9967fb167151dd3b89cdafe66f5
+      FEED_URL: https://updates.tikteam.live/v1/subscriber/windows-x64/latest
+    steps:
+      - name: Seed the signed 1.2.54 installation
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $work = Join-Path $env:RUNNER_TEMP 'TikTeam-upgrade'
+          [void](New-Item -ItemType Directory -Path $work)
+          $root = Join-Path $work 'install'
+          $manifest = Join-Path $work 'old-release.json'
+          $payload = Join-Path $work 'old-package.zip'
+          $setup = Join-Path $work 'old-setup.exe'
+          function Fetch-Pinned($url, $file, $sha) {
+            Invoke-WebRequest -Uri $url -OutFile $file -MaximumRedirection 0
+            if ((Get-FileHash -LiteralPath $file).Hash -ne $sha) { throw "Pin mismatch for ${url}" }
+          }
+          Fetch-Pinned $env:FEED_URL $manifest $env:OLD_ENVELOPE
+          Fetch-Pinned "https://updates.tikteam.live/packages/$($env:OLD_PACKAGE).zip" $payload $env:OLD_PACKAGE
+          Fetch-Pinned "https://updates.tikteam.live/installers/$($env:OLD_SETUP).exe" $setup $env:OLD_SETUP
+          $install = Start-Process -FilePath $setup -ArgumentList @('--install','--root',('"{0}"' -f $root),'--manifest',('"{0}"' -f $manifest),'--package',('"{0}"' -f $payload)) -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "1.2.54 installation failed: $($install.ExitCode)" }
+          $active = Get-Content -LiteralPath (Join-Path $root 'active.json') -Raw | ConvertFrom-Json
+          if ($active.highestSequence -ne 42 -or $active.active.releaseId -ne $env:OLD_ID) { throw 'Unexpected baseline' }
+          $data = Join-Path $root "data/$($active.active.dataId)"
+          [IO.File]::WriteAllText((Join-Path $data 'upgrade-smoke.txt'),'retain this profile')
+          $oldHelper = Join-Path $root "versions/$($env:OLD_ID)/app/TikTeam.Setup.exe"
+          $launcher = Join-Path $root 'TikTeam.exe'
+          [void](New-Item -ItemType HardLink -Path $launcher -Target $oldHelper)
+          @{Format=1;Root=$root;Launcher=$launcher;Version='1.2.54';Desktop=$true;StartMenu=$true;LauncherSha256=$env:OLD_SETUP} |
+            ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $root 'setup.json')
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TikTeam'
+          [void](New-Item -Path $key -Force)
+          Set-ItemProperty -Path $key -Name InstallLocation -Value $root
+          $shell = New-Object -ComObject WScript.Shell
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          if (-not $desktop) { throw 'Windows desktop folder unavailable' }
+          [void](New-Item -ItemType Directory -Path $desktop -Force)
+          $shortcut = Join-Path $desktop 'TikTeam.lnk'
+          $link = $shell.CreateShortcut($shortcut)
+          $link.TargetPath = $launcher
+          $link.WorkingDirectory = $root
+          $link.Save()
+          @("SMOKE_ROOT=$root","SMOKE_DATA=$data","SMOKE_SHORTCUT=$shortcut","SMOKE_HELPER=$oldHelper") |
+            Add-Content -LiteralPath $env:GITHUB_ENV
+          Remove-Item -LiteralPath $payload
+      - name: Run the real Windows updater after the feed changes
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $root = $env:SMOKE_ROOT
+          $work = Split-Path -Parent $root
+          $downloadedFeed = Join-Path $work 'observed-feed.json'
+          $until = (Get-Date).AddMinutes(9)
+          do {
+            try {
+              Invoke-WebRequest -Uri $env:FEED_URL -OutFile $downloadedFeed -MaximumRedirection 0 -TimeoutSec 12 -Headers @{'Cache-Control'='no-cache'}
+              $hash = (Get-FileHash -LiteralPath $downloadedFeed).Hash
+              if ($hash -eq $env:NEW_ENVELOPE) { break }
+              if ($hash -ne $env:OLD_ENVELOPE) { throw 'Unexpected live feed bytes' }
+            } catch {
+              if ($_.Exception.Message -eq 'Unexpected live feed bytes') { throw }
+            }
+            if ((Get-Date) -ge $until) { throw '1.2.55 did not go live before the test timed out' }
+            Start-Sleep -Seconds 5
+          } while ($true)
+
+          $watcher = [IO.FileSystemWatcher]::new($root,'*.zip')
+          $watcher.IncludeSubdirectories = $true
+          $subscription = Register-ObjectEvent -InputObject $watcher -EventName Created -SourceIdentifier 'TikTeamZipCreated'
+          try {
+            $watcher.EnableRaisingEvents = $true
+            $updater = Start-Process -FilePath $env:SMOKE_HELPER -WorkingDirectory $root -PassThru -ArgumentList @('--root',('"{0}"' -f $root),'--check-updates','--update-and-launch','--automatic-update')
+            if (-not $updater.WaitForExit(180000)) { throw 'The update window process did not close' }
+            if ($updater.ExitCode -ne 0) { throw "Updater exited with code $($updater.ExitCode)" }
+            Start-Sleep -Seconds 1
+            $zipNames = @(Get-Event -SourceIdentifier 'TikTeamZipCreated' -ErrorAction SilentlyContinue | ForEach-Object { $_.SourceEventArgs.Name })
+            $leafNames = @($zipNames | ForEach-Object { Split-Path -Leaf $_ })
+            if ('delta.zip' -notin $leafNames -or 'client.zip' -in $leafNames) {
+              throw "Expected the delta without a full ZIP. Observed: $zipNames"
+            }
+          } finally {
+            $watcher.Dispose()
+            Unregister-Event -SourceIdentifier 'TikTeamZipCreated'
+          }
+
+          $active = Get-Content -LiteralPath (Join-Path $root 'active.json') -Raw | ConvertFrom-Json
+          if ($active.highestSequence -ne 43 -or $active.active.releaseId -ne $env:NEW_ID) { throw 'New version did not activate' }
+          $launcher = Join-Path $root 'TikTeam.exe'
+          $oldFolder = Join-Path $root "versions/$($env:OLD_ID)"
+          $newExe = Join-Path $root "versions/$($env:NEW_ID)/app/Tikteam.exe"
+          $shell = New-Object -ComObject WScript.Shell
+          if ($shell.CreateShortcut($env:SMOKE_SHORTCUT).TargetPath -ne $launcher) { throw 'Shortcut target changed' }
+          $deadline = (Get-Date).AddSeconds(100)
+          do {
+            $client = Get-Process TikTeam -ErrorAction SilentlyContinue | Where-Object Path -EQ $newExe | Select-Object -First 1
+            $render = Get-ChildItem -LiteralPath $env:SMOKE_DATA -Filter 'panel-*.log' -File |
+              Select-String -SimpleMatch 'Время запуска TikTeam' | Select-Object -First 1
+            $launcherReady = (Test-Path -LiteralPath $launcher) -and (Get-FileHash -LiteralPath $launcher).Hash -eq $env:NEW_SETUP
+            $oldGone = -not (Test-Path -LiteralPath $oldFolder)
+            if ($client -and $render -and $launcherReady -and $oldGone) { break }
+            if ((Get-Date) -ge $deadline) {
+              throw "Post-update verification failed. Process: $([bool]$client). First render: $([bool]$render). Launcher: $launcherReady. Cleanup: $oldGone."
+            }
+            Start-Sleep -Seconds 2
+          } while ($true)
+          if ((Get-Content -LiteralPath (Join-Path $env:SMOKE_DATA 'upgrade-smoke.txt') -Raw) -ne 'retain this profile') { throw 'Profile marker changed' }
+          if (@(Get-ChildItem -Directory -LiteralPath (Join-Path $root 'versions')).Count -ne 1) { throw 'Obsolete version still installed' }
+          $proof = @{Passed=$true;From='1.2.54';To='1.2.55';Delta=$true;FullDownload=$false;NewClientRendered=$true;UpdaterClosed=$true;SameShortcutTarget=$true;OldVersionRemoved=$true;ProfilePreserved=$true} |
+            ConvertTo-Json -Compress
+          Write-Output $proof
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $proof
