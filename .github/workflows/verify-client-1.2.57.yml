@@ -16,7 +16,7 @@ concurrency:
 jobs:
   defender:
     if: github.repository == 'etologin/Tikteam-site' && github.ref == 'refs/heads/main'
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 20
     steps:
       - name: Verify package and installer pins and scan without executing them
