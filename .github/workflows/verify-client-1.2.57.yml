@@ -28,7 +28,14 @@ jobs:
           $setupHash = '2ad50b54cf2e55a99bd6a5da59c408d4cd055ede3782e05a3b3f8979436399a0'
           $status = Get-MpComputerStatus
           if (-not $status.AMServiceEnabled -or -not $status.AntivirusEnabled) { throw 'Defender is unavailable' }
-          Update-MpSignature
+          try { Update-MpSignature -ErrorAction Stop }
+          catch {
+            $installed = Get-MpComputerStatus
+            if (!$installed.AMServiceEnabled -or !$installed.AntivirusEnabled -or
+                !$installed.AntivirusSignatureLastUpdated -or
+                ((Get-Date) - $installed.AntivirusSignatureLastUpdated).TotalHours -gt 24) { throw }
+            Write-Warning 'Signature refresh failed. Scanning with the active definitions dated within the last 24 hours.'
+          }
           $status = Get-MpComputerStatus
           $file = Join-Path $env:RUNNER_TEMP 'TikTeam-client-1.2.57.zip'
           Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -Uri 'https://updates.tikteam.live/packages/9d2318f5c79d1fb262e3ed2af8c49df529106a59ad419c625189dd5279f9f9f7.zip' -OutFile $file
