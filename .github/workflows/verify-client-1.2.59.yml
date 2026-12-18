@@ -16,7 +16,7 @@ concurrency:
 jobs:
   defender:
     if: github.repository == 'etologin/Tikteam-site' && github.ref == 'refs/heads/main'
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
       - name: Verify package and installer pins and scan without executing them
@@ -28,15 +28,20 @@ jobs:
           $setupHash = '7894dd09c8c12901a2d81000c5224bc9ff676f2f121a1327eb0925815eb1e36d'
           $status = Get-MpComputerStatus
           if (-not $status.AMServiceEnabled -or -not $status.AntivirusEnabled) { throw 'Defender is unavailable' }
-          try { Update-MpSignature -ErrorAction Stop }
-          catch {
-            $installed = Get-MpComputerStatus
-            if (!$installed.AMServiceEnabled -or !$installed.AntivirusEnabled -or
-                !$installed.AntivirusSignatureLastUpdated -or
-                ((Get-Date) - $installed.AntivirusSignatureLastUpdated).TotalHours -gt 24) { throw }
-            Write-Warning 'Signature refresh failed. Scanning with the active definitions dated within the last 24 hours.'
+          $fresh = $false
+          for ($i=0; $i -lt 6; $i++) {
+            try {
+              $status = Get-MpComputerStatus -ErrorAction Stop
+              if ($status.AMServiceEnabled -and $status.AntivirusEnabled -and $status.AntivirusSignatureLastUpdated -and
+                  ((Get-Date) - $status.AntivirusSignatureLastUpdated).TotalHours -le 24) {
+                $fresh=$true
+                break
+              }
+              if ($i -eq 0 -or $i -eq 3) { Update-MpSignature -ErrorAction Stop }
+            } catch { Write-Warning 'Waiting for Defender after signature refresh.' }
+            Start-Sleep -Seconds 15
           }
-          $status = Get-MpComputerStatus
+          if (-not $fresh) { throw 'Active Defender with current definitions required' }
           $file = Join-Path $env:RUNNER_TEMP 'TikTeam-client-1.2.59.zip'
           Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -Uri 'https://updates.tikteam.live/packages/158787abf5a293f646edf9b75423df97b77d2395b9dffc51f905883390be8dd1.zip' -OutFile $file
           if ((Get-Item -LiteralPath $file).Length -ne 997624752 -or (Get-FileHash -LiteralPath $file).Hash -ne $expected) { throw 'Client pin mismatch' }
