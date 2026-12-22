@@ -1,0 +1,89 @@
+name: "Релиз TikTeam 1.2.67 для Windows"
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-client-1.2.67.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tikteam-client-release-1.2.67
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'etologin/Tikteam-site' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: etologin/Tikteam-site
+      RELEASE_TAG: client-v1.2.67
+    steps:
+      - name: Require successful independent Defender scan for the pinned client
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/etologin/Tikteam-site/actions/runs/51139579455 > defender-run.json
+          jq -e '.status == "completed" and .conclusion == "success" and .head_sha == "fffc8d8eaa031c457d708ec127a30e41efbab1bd" and
+            .id == 51139579455 and .run_attempt == 1 and .event == "push" and
+            .head_branch == "main" and .head_repository.full_name == "etologin/Tikteam-site" and
+            .path == ".github/workflows/verify-client-1.2.67.yml"' defender-run.json > /dev/null
+          gh api repos/etologin/Tikteam-site/actions/runs/51139579455/attempts/1/jobs |
+            jq -e '(.jobs | length) == 1 and (.jobs[0] | .head_sha == "fffc8d8eaa031c457d708ec127a30e41efbab1bd" and
+              .conclusion == "success" and any(.steps[]; .conclusion == "success" and
+                .name == "Verify package and installer pins and scan without executing them"))' > /dev/null
+
+      - name: Download and verify exact published installer, signed metadata and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --retry 2 --output TikTeam.Setup.exe https://updates.tikteam.live/TikTeam.Setup.exe
+          curl --fail --show-error --silent --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 30 --retry 2 --output release.json https://updates.tikteam.live/v1/subscriber/windows-x64/latest
+          curl --fail --show-error --silent --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 600 --retry 2 --output client-d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip https://updates.tikteam.live/packages/d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip
+          test "$(stat -c %s TikTeam.Setup.exe)" = 117747177
+          test "$(stat -c %s release.json)" = 770789
+          test "$(stat -c %s client-d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip)" = 1035436117
+          printf '%s  %s\n' 493c1d15b225fea78eec476d83eebf4aee9dae37e2fa021fcbfe0b6ef0b51dfa TikTeam.Setup.exe ca86e25c6417c0e19f92801e91558a6a03fb7b3ecccbeabf05e0b26fbf28df2d release.json d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16 client-d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip | sha256sum --check --strict
+
+      - name: Publish release assets and verify mirror roundtrip
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          TikTeam 1.2.67 for Windows 10/11 (64-bit).
+
+          Installer: 117747177 bytes.
+          SHA256: 493c1d15b225fea78eec476d83eebf4aee9dae37e2fa021fcbfe0b6ef0b51dfa
+          Client archive SHA256: d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16
+          Client source: 5078c6f9b78437ea9638813a0da1ce76b79de655
+          NOTES
+          if ! gh release view "$RELEASE_TAG" --json tagName > /dev/null; then
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft --latest=false --title 'TikTeam 1.2.67 для Windows' --notes-file release-notes.md
+          fi
+          gh release view "$RELEASE_TAG" --json assets,isDraft > release-state.json
+          jq -e 'all(.assets[]; .name == "TikTeam.Setup.exe" or .name == "release.json" or .name == "client-d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip")' release-state.json > /dev/null
+          for asset in TikTeam.Setup.exe release.json client-d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip; do
+            if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' release-state.json > /dev/null; then
+              jq -e '.isDraft' release-state.json > /dev/null
+              gh release upload "$RELEASE_TAG" "$asset"
+            fi
+          done
+          mkdir verified-roundtrip
+          gh release download "$RELEASE_TAG" --dir verified-roundtrip
+          cd verified-roundtrip
+          test "$(stat -c %s TikTeam.Setup.exe)" = 117747177
+          test "$(stat -c %s release.json)" = 770789
+          test "$(stat -c %s client-d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip)" = 1035436117
+          printf '%s  %s\n' 493c1d15b225fea78eec476d83eebf4aee9dae37e2fa021fcbfe0b6ef0b51dfa TikTeam.Setup.exe ca86e25c6417c0e19f92801e91558a6a03fb7b3ecccbeabf05e0b26fbf28df2d release.json d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16 client-d73534ef0fc347989232c88a681450eab5286cfee85d137fc41790000e0b7e16.zip | sha256sum --check --strict
+          cd ..
+          if jq -e '.isDraft' release-state.json > /dev/null; then
+            gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest=true
+          fi
+          gh release view "$RELEASE_TAG" --json url --jq '.url' >> "$GITHUB_STEP_SUMMARY"
