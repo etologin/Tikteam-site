@@ -1,0 +1,49 @@
+.mc-link { text-decoration: none; }
+.mc-link:hover, .mc-link:focus-visible { border-color: var(--cyan); }
+.mc-link .module__head { flex-wrap: wrap; }
+.mc-link svg { margin-inline-start: auto; color: var(--cyan); }
+.mc-edition { color: var(--muted); font-size: 14px; font-weight: 600; }
+.mc-mosaic {
+  display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
+  gap: 2px; aspect-ratio: 40 / 21; background: var(--bg);
+}
+.mc-mosaic img, .mc-cover img { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
+
+#minecraft { scroll-margin-top: 24px; }
+.mc-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.mc-heading h2 { margin: 0; }
+.mc-heading a { padding-block: 6px; color: var(--cyan); font-size: 15px; font-weight: 700; text-underline-offset: 4px; }
+.mc-intro { margin: 10px 0 24px; color: var(--muted); }
+.mc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.mc-mode {
+  display: flex; flex-direction: column; overflow: hidden; overflow-wrap: anywhere;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--studio-panel);
+}
+.mc-cover { position: relative; aspect-ratio: 1.75; }
+.mc-cover img { position: absolute; inset: 0; object-position: 50% 42%; }
+#minecraft-parkour img, #minecraft-oneblock img { object-position: 50% 4%; }
+.mc-cover h3 {
+  position: absolute; inset: auto 0 0; padding: 42px 16px 10px; font: 750 22px/1.2 var(--head);
+  background: linear-gradient(transparent, #071120dc 75%, #071120f2); color: white;
+}
+[dir="rtl"] .mc-cover h3 { text-align: right; }
+.mc-mode p { padding: 13px 16px 14px; font-size: 15px; line-height: 1.45; }
+.mc-access {
+  margin-top: auto; padding: 0 16px 15px; font-size: 13px; font-weight: 700;
+  line-height: 1.4; color: #c3b5ff;
+}
+.mc-access--free { color: #78e9c8; }
+@media (max-width: 960px) {
+  .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (max-width: 560px) {
+  .mc-grid { gap: 10px; }
+  .mc-cover { aspect-ratio: 1.2; }
+  .mc-cover h3 { font-size: 18px; padding: 28px 11px 8px; }
+  .mc-mode p { padding: 10px 11px; font-size: 14px; }
+  .mc-access { padding: 0 11px 12px; font-size: 12px; }
+}
+@media (max-width: 349px) {
+  .mc-grid { grid-template-columns: minmax(0, 1fr); }
+  .mc-cover { aspect-ratio: 1.75; }
+}

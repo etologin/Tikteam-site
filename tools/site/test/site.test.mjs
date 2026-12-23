@@ -57,6 +57,46 @@ test("public pages load one Google tag with storage disabled; sensitive flows st
   assert.doesNotMatch(read("pay/index.html"), /googletagmanager|gtag\(/);
 });
 
+test("Minecraft gallery matches the eight client modes, access limits and site languages", () => {
+  const modes = [
+    ["tnt", "TNT Box"], ["sandbox", "Sand Box"], ["farm", "Farm"], ["survival", "Survival"],
+    ["oneblock", "One Block"], ["parkour", "Parkour"], ["dropper", "Dropper"], ["eraser", "Eraser"],
+  ];
+  for (const [page, language] of PAGES.slice(0, 2)) {
+    const html = read(page);
+    assert.match(html, /id="module-minecraft"[^>]*href="#minecraft"/);
+    assert.equal(hrefs(html).filter(h => h === "#minecraft").length, 2);
+    const gallery = html.split('<section id="minecraft"')[1].split("</section>")[0];
+    const cards = [...gallery.matchAll(/<article id="minecraft-(\w+)"[\s\S]*?<\/article>/g)];
+    assert.equal(cards.length, modes.length);
+    for (const [i, [card, key]] of cards.entries()) {
+      assert.ok(card.includes('>' + modes[i][1] + '</h3>'));
+      assert.equal(key, modes[i][0]);
+      assert.ok(card.includes('/minecraft/' + key + '-tile.jpg'));
+      assert.ok(card.includes('data-mc-copy="' + key + '"'));
+      assert.equal(card.includes('mc-access--free'), i < 5);
+      assert.equal(card.includes('data-mc-copy="trial"'), i >= 5);
+    }
+    const fields = [...gallery.matchAll(/data-mc-copy="(\w+)" data-no-i18n>([^<]+)</g)]
+      .map(([, key, source]) => ({ dataset: { mcCopy: key }, source }));
+    assert.equal(fields.length, 12);
+    let change;
+    const document = {
+      documentElement: { lang: language },
+      querySelectorAll: () => fields,
+      addEventListener(name, handler) { if (name === "tikteam-language-changed") change = handler; },
+    };
+    runInNewContext(read("assets/js/minecraft.js"), { document });
+    for (const f of fields) assert.equal(f.textContent, f.source);
+    for (const { code } of JSON.parse(read("assets/i18n/languages.json"))) {
+      document.documentElement.lang = code;
+      change();
+      assert.ok(fields.every(f => f.textContent?.trim()), code);
+      if (code !== language) assert.notEqual(fields[0].textContent, fields[0].source, code);
+    }
+  }
+});
+
 test("module previews retain their artwork, proportions and on-demand descriptions", () => {
   for (const page of ["index.html", "en/index.html"]) {
     const previews = [
