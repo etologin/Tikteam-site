@@ -67,12 +67,14 @@ test("Minecraft gallery matches the eight client modes, access limits and site l
     assert.match(html, /id="module-minecraft"[^>]*href="#minecraft"/);
     assert.equal(hrefs(html).filter(h => h === "#minecraft").length, 2);
     const gallery = html.split('<section id="minecraft"')[1].split("</section>")[0];
+    const mosaic = html.split('<div class="mc-mosaic"')[1].split('</div>')[0];
     const cards = [...gallery.matchAll(/<article id="minecraft-(\w+)"[\s\S]*?<\/article>/g)];
     assert.equal(cards.length, modes.length);
     for (const [i, [card, key]] of cards.entries()) {
       assert.ok(card.includes('>' + modes[i][1] + '</h3>'));
       assert.equal(key, modes[i][0]);
-      assert.ok(card.includes('/minecraft/' + key + '-tile.jpg'));
+      const original = '/minecraft/' + key + '.jpg" alt="" width="500" height="889" loading="lazy"';
+      assert.ok(card.includes(original) && mosaic.includes(original), key);
       assert.ok(card.includes('data-mc-copy="' + key + '"'));
       assert.equal(card.includes('mc-access--free'), i < 5);
       assert.equal(card.includes('data-mc-copy="trial"'), i >= 5);
