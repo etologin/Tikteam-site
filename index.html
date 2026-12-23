@@ -32,8 +32,8 @@
   <script defer src="assets/js/module-preview.js?v=41"></script>
   <link rel="stylesheet" href="assets/css/home-reels.css?v=3">
   <script defer src="assets/js/home-reels.js?v=2"></script>
-  <link rel="stylesheet" href="assets/css/plans.css?v=1">
-  <script defer src="assets/js/plans.js?v=1"></script>
+  <link rel="stylesheet" href="assets/css/plans.css?v=tikstart">
+  <script defer src="assets/js/plans.js?v=tikstart"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержанию</a>
@@ -72,6 +72,20 @@
   </header>
 
   <main id="main">
+    <div class="wrap launch-offer-wrap">
+        <aside class="launch-offer" data-tikstart hidden>
+          <b class="launch-offer__amount" dir="ltr">−50%</b>
+          <div class="launch-offer__text">
+            <strong>На первый платёж за любую подписку</strong>
+            <span>Скидка действует и на комплекты. Введите код при оплате. Продление по обычной цене.</span>
+            <small><span>До 31 января включительно</span> <bdi>(UTC+5)</bdi></small>
+          </div>
+          <button type="button" class="launch-offer__code">
+            <b dir="ltr">TIKSTART</b>
+            <span aria-live="polite"><span>Скопировать код</span><span hidden>Скопировано</span></span>
+          </button>
+        </aside>
+    </div>
     <section class="hero">
       <div class="wrap hero__grid">
         <div class="hero__copy">
@@ -250,6 +264,18 @@
       <div class="wrap">
         <h2>Цены</h2>
         <p class="section__lead">Выберите модули, чтобы рассчитать стоимость за месяц. Подписка TikTeam открывает игры и платные виджеты. Остальные модули подключаются отдельно.</p>
+        <aside class="launch-offer" data-tikstart hidden>
+          <b class="launch-offer__amount" dir="ltr">−50%</b>
+          <div class="launch-offer__text">
+            <strong>На первый платёж за любую подписку</strong>
+            <span>Скидка действует и на комплекты. Введите код при оплате. Продление по обычной цене.</span>
+            <small><span>До 31 января включительно</span> <bdi>(UTC+5)</bdi></small>
+          </div>
+          <button type="button" class="launch-offer__code">
+            <b dir="ltr">TIKSTART</b>
+            <span aria-live="polite"><span>Скопировать код</span><span hidden>Скопировано</span></span>
+          </button>
+        </aside>
         <div class="pricing">
           <article class="card plan">
             <h3>TikTeam</h3>
