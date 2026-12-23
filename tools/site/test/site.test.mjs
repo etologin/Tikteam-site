@@ -19,6 +19,44 @@ const PAGES = [
 const read = (page) => readFileSync(join(SITE, page), "utf8").replace(/\r\n/g, "\n");
 const hrefs = (html) => [...html.matchAll(/\s(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
 
+test("public pages load one Google tag with storage disabled; sensitive flows stay isolated", () => {
+  const url = "https://www.googletagmanager.com/gtm.js?id=GTM-PC5C2CTP";
+  for (const lang of ["", "en/"]) {
+    for (const folder of ["", "mobile/", "privacy/", "terms/", "refunds/", "iphone/"]) {
+      const page = lang + folder + "index.html";
+      const html = read(page);
+      const head = html.split("</head>")[0];
+      assert.equal(html.split("googletagmanager.com/gtm.js").length, 2, page);
+      assert.ok(head.includes(url), page);
+      const context = { dataLayer: [] };
+      context.window = context;
+      const scripts = [...head.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+      runInNewContext(scripts[0], context);
+      const [consent, init] = context.dataLayer;
+      assert.equal(consent[0], "consent");
+      assert.equal(consent[1], "default");
+      for (const key of ["analytics_storage", "ad_storage", "ad_personalization", "ad_user_data"])
+        assert.equal(consent[2][key], "denied", page);
+      assert.equal(init[0], "js");
+      if (folder === "iphone/") {
+        const tags = [];
+        context.document = { createElement: () => ({}), head: { append: tag => tags.push(tag) } };
+        context.location = { hash: "#ttsp1." + "a".repeat(64) + "." + "b".repeat(64) };
+        runInNewContext(scripts[1], context);
+        assert.equal(tags.length, 0, page);
+        context.location.hash = "";
+        runInNewContext(scripts[1], context);
+        assert.deepEqual(tags, [{ async: true, src: url }], page);
+      } else {
+        assert.ok(head.indexOf('<script async src="' + url + '">') > head.indexOf(scripts[0]), page);
+      }
+    }
+    for (const folder of ["account/", "account/recovery/", "account/iphone/"])
+      assert.doesNotMatch(read(lang + folder + "index.html"), /googletagmanager|gtag\(/);
+  }
+  assert.doesNotMatch(read("pay/index.html"), /googletagmanager|gtag\(/);
+});
+
 test("module previews retain their artwork, proportions and on-demand descriptions", () => {
   for (const page of ["index.html", "en/index.html"]) {
     const previews = [
