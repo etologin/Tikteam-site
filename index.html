@@ -32,6 +32,8 @@
   <script defer src="assets/js/module-preview.js?v=41"></script>
   <link rel="stylesheet" href="assets/css/home-reels.css?v=3">
   <script defer src="assets/js/home-reels.js?v=2"></script>
+  <link rel="stylesheet" href="assets/css/plans.css?v=1">
+  <script defer src="assets/js/plans.js?v=1"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержанию</a>
@@ -235,7 +237,7 @@
             <p>Семь дней отсчитываются с нажатия. Оставшееся время видно вверху рядом с аккаунтом.</p>
           </div>
           <dl>
-            <div><dt>TikTeam</dt><dd>Streets of Rage 4 и все платные виджеты TikTeam</dd></div>
+            <div><dt>TikTeam</dt><dd>Все платные виджеты, Streets of Rage 4 и 8 режимов Minecraft без лимита правил. В Dead as Disco можно включить 5 правил.</dd></div>
             <div><dt>Battle Overlay</dt><dd>X2, Перчатка и Тап-тап</dd></div>
             <div><dt>Avatar Overlay</dt><dd>Corgi · Whale Diving · Leon the Kitten</dd></div>
             <div><dt>TikDonate</dt><dd>Оповещения о донатах, сбор на цель и топ донатеров текущего эфира</dd></div>
@@ -247,20 +249,22 @@
     <section id="pricing" class="section">
       <div class="wrap">
         <h2>Цены</h2>
-        <p class="section__lead">Игры входят в подписку TikTeam. Avatar Overlay, Battle Overlay и TikDonate можно подключать отдельно.</p>
+        <p class="section__lead">Выберите модули, чтобы рассчитать стоимость за месяц. Подписка TikTeam открывает игры и платные виджеты. Остальные модули подключаются отдельно.</p>
         <div class="pricing">
           <article class="card plan">
             <h3>TikTeam</h3>
-            <p class="plan__price">$20<span>/мес</span></p>
+            <p class="plan__price">$20<span>/мес</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="20" aria-label="TikTeam"><span aria-hidden="true">✓</span></button>
             <ul>
+              <li>8 режимов Minecraft</li>
               <li>Dead as Disco</li>
               <li>Streets of Rage 4</li>
+              <li>Правила без ограничений</li>
               <li>Ники, аватарки и здоровье зрителей прямо в игре</li>
             </ul>
           </article>
           <article class="card plan">
             <h3>Avatar Overlay</h3>
-            <p class="plan__price">$30<span>/мес</span></p>
+            <p class="plan__price">$30<span>/мес</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="30" aria-label="Avatar Overlay"><span aria-hidden="true">✓</span></button>
             <ul>
               <li>Ролики с аватаркой и ником зрителя</li>
               <li>Стандартный пак роликов включён</li>
@@ -269,14 +273,16 @@
           </article>
           <article class="card plan">
             <h3>Battle Overlay</h3>
-            <p class="plan__price">$30<span>/мес</span></p>
+            <p class="plan__price">$30<span>/мес</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="30" aria-label="Battle Overlay"><span aria-hidden="true">✓</span></button>
             <ul>
               <li>Прозрачные видеоэффекты поверх эфира</li>
+              <li>Выбор стилей и перчаток</li>
+              <li>Автозапуск по событиям батла</li>
             </ul>
           </article>
           <article class="card plan">
             <h3>TikDonate</h3>
-            <p class="plan__price">$20<span>/мес</span></p>
+            <p class="plan__price">$20<span>/мес</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="20" aria-label="TikDonate"><span aria-hidden="true">✓</span></button>
             <ul>
               <li>Донаты через переводы Kaspi / Halyk / Freedom</li>
               <li>Подключение DonationAlerts</li>
@@ -284,7 +290,23 @@
             </ul>
           </article>
         </div>
+        <div class="plan-estimate" hidden><span>В месяц до скидок и налогов</span><output dir="ltr">$0</output><small>Подтвердите выбор модулей в кабинете.</small></div>
         <p class="pricing__action"><a class="btn" href="https://account.tikteam.live/billing/">Выбрать модули и оформить подписку</a></p>
+        <details class="plan-matrix" open>
+          <summary>Сравнить условия</summary>
+          <table aria-label="Сравнить условия"><thead>
+            <tr><th scope="col">Возможности</th><th scope="col">Бесплатно</th><th scope="col">7 дней</th><th scope="col">С подпиской на модуль</th></tr></thead><tbody>
+            <tr><th scope="row">Streets of Rage 4</th><td>5 правил</td><td>Без лимита</td><td>Без лимита</td></tr>
+            <tr><th scope="row">Dead as Disco</th><td>5 правил</td><td>5 правил</td><td>Без лимита</td></tr>
+            <tr><th scope="row">Minecraft · TNT Box, Sand Box, Farm, Survival, One Block</th><td>5 на режим</td><td>Без лимита</td><td>Без лимита</td></tr>
+            <tr><th scope="row">Minecraft · Dropper, Eraser, Parkour</th><td>—</td><td>Без лимита</td><td>Без лимита</td></tr>
+            <tr><th scope="row">Платные виджеты TikTeam</th><td>—</td><td>Все</td><td>Все</td></tr>
+            <tr><th scope="row">Avatar Overlay</th><td>Демо</td><td>3 ролика</td><td>Стандартный пак</td></tr>
+            <tr><th scope="row">Battle Overlay</th><td>Демо</td><td>3 эффекта</td><td>Все эффекты</td></tr>
+            <tr><th scope="row">TikDonate</th><td>Демо</td><td>3 виджета</td><td>Все виджеты</td></tr>
+          </tbody></table>
+          <p>Одно правило может запускать несколько действий. Лимит считается отдельно для каждой игры и режима.</p>
+        </details>
         <p class="pricing__note">Подписку можно оформить через Paddle. Цены в долларах США. Итоговая сумма с налогами вашей страны показывается при оплате.
           Оплату принимает Paddle.com. <a href="refunds/">Правила возврата</a>.</p>
       </div>

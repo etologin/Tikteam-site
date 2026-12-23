@@ -1,0 +1,68 @@
+#pricing .plan {
+  --tone: #85c3ff;
+  position: relative;
+  padding: 22px;
+  background: radial-gradient(ellipse at 90% -18%,color-mix(in srgb,var(--tone) 26%,transparent),transparent 60%),linear-gradient(155deg,#14223b,#0d1627);
+  border: 1px solid #384660;
+  transition: border-color .18s,box-shadow .18s;
+}
+#pricing .plan:nth-child(2) { --tone: #d0a1ff }
+#pricing .plan:nth-child(3) { --tone: #ff9baf }
+#pricing .plan:nth-child(4) { --tone: #6cedc4 }
+#pricing .plan h3 { padding-inline-end: 28px; color: var(--tone) }
+#pricing .plan ul { font-size: 15px; line-height: 1.5; padding-inline-start: 17px }
+#pricing .plan li::marker { color: var(--tone) }
+#pricing .plan:has(.plan-select:hover),#pricing .chosen { border-color: var(--tone) }
+#pricing .chosen { box-shadow: inset 0 0 0 1px var(--tone),0 8px 28px #02071247 }
+#pricing .plan:focus-within { outline: 2px solid white; outline-offset: 4px }
+.plan-select { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; padding: 0; cursor: pointer; border-radius: inherit }
+.plan-select span {
+  display: grid; place-items: center; position: absolute; top: 22px; inset-inline-end: 18px;
+  width: 23px; height: 23px; border: 1px solid var(--tone); border-radius: 7px;
+  font: 900 16px/1 system-ui; color: transparent; background: #111b2b;
+}
+.plan-select[aria-pressed="true"] span { background: var(--tone); color: #07101f }
+.plan-estimate:not([hidden]) {
+  display: flex; gap: 6px 14px; align-items: center; justify-content: center; flex-wrap: wrap;
+  margin: 22px auto 0; color: #dceaff; text-align: center;
+}
+.plan-estimate output { font: 700 24px/1.15 var(--head); color: #ffda85 }
+.plan-estimate small { flex-basis: 100%; color: #b1bfd5 }
+#pricing .pricing__action .btn {
+  max-width: 100%; white-space: normal; padding-block: 10px;
+  color: #261806; background: linear-gradient(108deg,#ffe9a6,#ffbb4b);
+  box-shadow: 0 6px 22px -10px #f4aa34ad;
+}
+.plan-matrix {
+  background: #0e192bd9; border: 1px solid #36465e; border-radius: 16px;
+  margin-top: 28px; overflow: hidden;
+}
+.plan-matrix summary {
+  display: flex; align-items: center; justify-content: space-between; list-style: none;
+  padding: 17px 22px; font-weight: 700; color: #f0f6ff; background: #192743; cursor: pointer;
+}
+.plan-matrix summary::-webkit-details-marker { display: none }
+.plan-matrix summary::after { content: ''; width: 8px; height: 8px; border: solid #84b9ff; border-width: 0 2px 2px 0; transform: rotate(45deg) }
+.plan-matrix[open] summary::after { transform: rotate(225deg) }
+.plan-matrix summary:focus-visible { outline: 2px solid #a5c9ff; outline-offset: -3px }
+.plan-matrix table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; line-height: 1.42 }
+.plan-matrix :is(th,td) { text-align: center; padding: 12px; border-bottom: 1px solid #29354b; overflow-wrap: anywhere }
+.plan-matrix th:first-child { width: 37%; text-align: start; padding-inline-start: 22px }
+.plan-matrix tbody th { font-weight: 500 }
+.plan-matrix tbody tr:hover { background: #ffffff06 }
+.plan-matrix tr > :nth-child(3) { color: #92d8ff }
+.plan-matrix tr > :last-child { color: #ffdc8d; background: #ffb9380d; font-weight: 700 }
+.plan-matrix p { margin: 14px 22px; font-size: 14px; color: #b8c9e2 }
+@media (max-width: 1090px) { #pricing .pricing { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+@media (max-width: 660px) {
+  #pricing .pricing { grid-template-columns: 1fr; gap: 12px }
+  #pricing .plan { gap: 9px; padding: 17px }
+  #pricing .plan .plan__price { font-size: 30px }
+  .plan-select span { top: 16px }
+  .plan-matrix table { font-size: clamp(11px,3.2vw,14px) }
+  .plan-matrix :is(th,td) { padding: 10px 3px }
+  .plan-matrix th:first-child { width: 31%; padding-inline-start: 7px }
+  .plan-matrix p { margin: 12px; font-size: 13px }
+  .plan-matrix summary { padding: 15px }
+}
+@media (prefers-reduced-motion:reduce) { #pricing .plan { transition: none } }

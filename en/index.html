@@ -32,6 +32,8 @@
   <script defer src="../assets/js/module-preview.js?v=41"></script>
   <link rel="stylesheet" href="../assets/css/home-reels.css?v=3">
   <script defer src="../assets/js/home-reels.js?v=2"></script>
+  <link rel="stylesheet" href="../assets/css/plans.css?v=1">
+  <script defer src="../assets/js/plans.js?v=1"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -235,7 +237,7 @@
             <p>Your seven days start when you select the trial. The time remaining appears next to your account at the top of the app.</p>
           </div>
           <dl>
-            <div><dt>TikTeam</dt><dd>Streets of Rage 4 and all paid TikTeam widgets</dd></div>
+            <div><dt>TikTeam</dt><dd>All paid widgets, Streets of Rage 4 and 8 Minecraft modes with unlimited rules. Dead as Disco allows 5 active rules.</dd></div>
             <div><dt>Battle Overlay</dt><dd>X2, Glove and Tap Tap</dd></div>
             <div><dt>Avatar Overlay</dt><dd>Corgi · Whale Diving · Leon the Kitten</dd></div>
             <div><dt>TikDonate</dt><dd>Donation alerts, a fundraising goal and the current stream’s top donors</dd></div>
@@ -247,20 +249,22 @@
     <section id="pricing" class="section">
       <div class="wrap">
         <h2>Pricing</h2>
-        <p class="section__lead">The TikTeam subscription includes the games. Avatar Overlay, Battle Overlay and TikDonate are available separately.</p>
+        <p class="section__lead">Select modules for a monthly estimate. TikTeam includes games and paid widgets. Each other module has its own subscription.</p>
         <div class="pricing">
           <article class="card plan">
             <h3>TikTeam</h3>
-            <p class="plan__price">$20<span>/month</span></p>
+            <p class="plan__price">$20<span>/month</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="20" aria-label="TikTeam"><span aria-hidden="true">✓</span></button>
             <ul>
+              <li>8 Minecraft modes</li>
               <li>Dead as Disco</li>
               <li>Streets of Rage 4</li>
+              <li>Unlimited rules</li>
               <li>Viewers' names, avatars and health right in the game</li>
             </ul>
           </article>
           <article class="card plan">
             <h3>Avatar Overlay</h3>
-            <p class="plan__price">$30<span>/month</span></p>
+            <p class="plan__price">$30<span>/month</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="30" aria-label="Avatar Overlay"><span aria-hidden="true">✓</span></button>
             <ul>
               <li>Clips with the viewer's avatar and name</li>
               <li>Standard clip pack included</li>
@@ -269,14 +273,16 @@
           </article>
           <article class="card plan">
             <h3>Battle Overlay</h3>
-            <p class="plan__price">$30<span>/month</span></p>
+            <p class="plan__price">$30<span>/month</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="30" aria-label="Battle Overlay"><span aria-hidden="true">✓</span></button>
             <ul>
               <li>Transparent video effects over your stream</li>
+              <li>Effect styles and glove variants</li>
+              <li>Automatic triggers during battles</li>
             </ul>
           </article>
           <article class="card plan">
             <h3>TikDonate</h3>
-            <p class="plan__price">$20<span>/month</span></p>
+            <p class="plan__price">$20<span>/month</span></p><button class="plan-select" type="button" hidden aria-pressed="false" value="20" aria-label="TikDonate"><span aria-hidden="true">✓</span></button>
             <ul>
               <li>Donations via Kaspi / Halyk / Freedom transfers</li>
               <li>DonationAlerts connection</li>
@@ -284,7 +290,23 @@
             </ul>
           </article>
         </div>
+        <div class="plan-estimate" hidden><span>Monthly before discounts and taxes</span><output dir="ltr">$0</output><small>Confirm your module selection in your account.</small></div>
         <p class="pricing__action"><a class="btn" href="https://account.tikteam.live/billing/">Choose modules and subscribe</a></p>
+        <details class="plan-matrix" open>
+          <summary>Compare plans</summary>
+          <table aria-label="Compare plans"><thead>
+            <tr><th scope="col">Features</th><th scope="col">Free</th><th scope="col">7-day trial</th><th scope="col">With module subscription</th></tr></thead><tbody>
+            <tr><th scope="row">Streets of Rage 4</th><td>5 rules</td><td>Unlimited</td><td>Unlimited</td></tr>
+            <tr><th scope="row">Dead as Disco</th><td>5 rules</td><td>5 rules</td><td>Unlimited</td></tr>
+            <tr><th scope="row">Minecraft · TNT Box, Sand Box, Farm, Survival, One Block</th><td>5 per mode</td><td>Unlimited</td><td>Unlimited</td></tr>
+            <tr><th scope="row">Minecraft · Dropper, Eraser, Parkour</th><td>—</td><td>Unlimited</td><td>Unlimited</td></tr>
+            <tr><th scope="row">Paid TikTeam widgets</th><td>—</td><td>All</td><td>All</td></tr>
+            <tr><th scope="row">Avatar Overlay</th><td>Demo</td><td>3 clips</td><td>Standard pack</td></tr>
+            <tr><th scope="row">Battle Overlay</th><td>Demo</td><td>3 effects</td><td>All effects</td></tr>
+            <tr><th scope="row">TikDonate</th><td>Demo</td><td>3 widgets</td><td>All widgets</td></tr>
+          </tbody></table>
+          <p>A rule can trigger multiple actions. Each game and mode has its own limit.</p>
+        </details>
         <p class="pricing__note">Subscriptions are available through Paddle. Prices in US dollars. The final amount, including your country's taxes, is shown at checkout.
           Payments are processed by Paddle.com. See our <a href="refunds/">Refund Policy</a>.</p>
       </div>
