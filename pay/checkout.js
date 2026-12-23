@@ -28,6 +28,32 @@ import { languages } from '../assets/js/languages.js';
   try { stored = localStorage.getItem('tikteam.ui.language'); } catch { /* Storage is optional. */ }
   const language = allowedFragment ? requested : codes.has(stored) ? stored : 'ru';
   const paddleLanguages = new Set(['ar', 'da', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'sv', 'tr']);
+  let purchaseQueued = false;
+  // Marketing only. Entitlements and receipts still depend on the server's Paddle webhook.
+  async function reportPurchase(data) {
+    if (purchaseQueued || data?.transaction_id !== values[0] ||
+        !['paid', 'completed'].includes(data.status)) return;
+    // Paddle.js reports major currency units, including tax and the checkout discount.
+    const value = data.totals?.total;
+    const currency = data.currency_code;
+    if (!Number.isFinite(value) || value <= 0 || typeof currency !== 'string' ||
+        !/^[A-Z]{3}$/.test(currency) || data.payment?.method_details?.type === 'none') return;
+    purchaseQueued = true;
+    // The Paddle ID can reopen checkout. Give Ads a stable, opaque order ID instead.
+    const bytes = new TextEncoder().encode('tikteam:ads:' + values[0]);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const order = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.referrerPolicy = 'no-referrer';
+    frame.src = '/pay/measurement.html';
+    frame.addEventListener('load', () => {
+      // The sandbox has an opaque origin. Only send this frame the three public fields.
+      frame.contentWindow?.postMessage({ value, currency, order }, '*');
+    }, { once: true });
+    document.body.appendChild(frame);
+  }
   tell('Открываем защищённую форму Paddle…');
   let initialized = false;
   let settled = false;
@@ -49,7 +75,10 @@ import { languages } from '../assets/js/languages.js';
         eventCallback: event => {
           switch (event?.name) {
             case 'checkout.loaded': tell('Проверьте сумму и условия в форме Paddle.'); break;
-            case 'checkout.completed': tell('Платёж отправлен на проверку. Статус подписки появится в личном кабинете после подтверждения сервером.'); break;
+            case 'checkout.completed':
+              tell('Платёж отправлен на проверку. Статус подписки появится в личном кабинете после подтверждения сервером.');
+              reportPurchase(event.data).catch(() => { /* Measurement must never interrupt checkout. */ });
+              break;
             case 'checkout.closed': tell('Окно Paddle закрыто. Проверьте состояние покупки в личном кабинете перед повторной оплатой.'); break;
             case 'checkout.error': tell('Не удалось завершить оплату. Проверьте состояние существующей покупки в личном кабинете.'); break;
           }
