@@ -10,6 +10,7 @@ test("changing language updates the iPhone status and preserves the active pairi
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
       addEventListener: (event, callback) => handlers.set(id + ":" + event, callback),
+      replaceChildren() {},
       removeAttribute(name) { delete this[name]; }
     });
     return elements.get(id);
@@ -22,7 +23,7 @@ test("changing language updates the iPhone status and preserves the active pairi
   Object.assign(context, {
     MODE: "real", API_BASE: "", localizationReady: Promise.resolve(),
     pageLanguage: () => language, translateCopy: source => dictionary[source],
-    document: { getElementById: element, addEventListener: (name, fn) => handlers.set(name, fn) },
+    document: { documentElement: { lang: "en" }, getElementById: element, addEventListener: (name, fn) => handlers.set(name, fn) },
     addEventListener() {}, setTimeout() {}, clearTimeout() {}, createTransport() {},
     createClient: () => ({
       bootstrap: async () => ({ authenticated: true }),
@@ -33,6 +34,7 @@ test("changing language updates the iPhone status and preserves the active pairi
       }
     })
   });
+  runInNewContext(read("../../../assets/js/account/tikdonate-history.js").replace(/^export /gm, ""), context);
   runInNewContext(read("../../../assets/js/account/tikdonate-iphone.js").replace(/^import .*;$/gm, ""), context);
   await new Promise(resolve => setImmediate(resolve));
   await handlers.get("make-qr:click")();
