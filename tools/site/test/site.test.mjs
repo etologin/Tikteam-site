@@ -252,7 +252,10 @@ test("the smartphone link offers the Android installer and the iPhone setup guid
   for (const prefix of ["", "en/"]) {
     const home = read(prefix + "index.html");
     const mobile = read(prefix + "mobile/index.html");
-    assert.match(home, /class="hero__cta">\s*<a class="btn trial-cta" href="#trial">/);
+    const actions = home.split('<div class="hero__cta">')[1].split('</div>')[0];
+    assert.match(actions, /^\s*<a class="btn buy-cta" href="https:\/\/account\.tikteam\.live\/billing\/">/);
+    assert.ok(actions.includes(prefix ? 'Buy subscription' : 'Купить подписку'));
+    assert.match(actions, /class="btn trial-cta" href="#trial">/);
     assert.deepEqual(hrefs(home).filter(href => href === "mobile/"), Array(4).fill("mobile/"));
     assert.ok(!hrefs(home).some(href => href.endsWith(".apk") || href === "iphone/"));
     assert.match(mobile, /https:\/\/updates\.tikteam\.live\/android\/TikTeam-Android-[\d.]+\.apk/);

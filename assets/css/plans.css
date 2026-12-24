@@ -1,3 +1,29 @@
+.hero__cta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hero__cta .btn { padding: 9px 12px; line-height: 1.25; overflow-wrap: anywhere; }
+.hero__cta .btn.buy-cta, .hero__cta .btn.trial-cta { grid-column: 1 / -1; }
+.hero__cta .btn.buy-cta {
+  min-height: 62px;
+  gap: 12px;
+  color: #17152f;
+  font-size: clamp(20px, 2vw, 23px);
+  font-weight: 800;
+  background: linear-gradient(106deg, #73e8ff, #baaeff 58%, #ffa0d2);
+  box-shadow: 0 6px 24px #6578ff45, inset 0 1px 0 #ffffff91;
+}
+.hero__cta .buy-cta svg { flex: none; }
+.hero__cta .btn.buy-cta:hover { box-shadow: 0 8px 28px #6578ff85; }
+.hero__cta .btn.trial-cta, .hero__cta .btn.trial-cta:hover {
+  color: #a5eeff;
+  background: #152c46;
+  border-color: #477699;
+  box-shadow: none;
+}
+.hero__cta .btn:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+
 #pricing .plan {
   --tone: #85c3ff;
   position: relative;

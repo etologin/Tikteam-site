@@ -10,6 +10,8 @@ const assets=new URL('../',import.meta.url);
 function stored(){try{return localStorage.getItem(storageKey);}catch{return null;}}
 function save(code){try{localStorage.setItem(storageKey,code);}catch{/* Private browsing can refuse storage. */}}
 function accountLinks(){
+  const buy=document.querySelector('.buy-cta span');
+  if(buy) buy.textContent=selected==='ru'?'Купить подписку':selected==='en'?'Buy subscription':translateCopy('Оформить подписку');
   for(const link of document.querySelectorAll('a[href]')){
     const url=new URL(link.href,location.href);
     if(url.protocol!=='https:' || url.hostname!=='account.tikteam.live')continue;
