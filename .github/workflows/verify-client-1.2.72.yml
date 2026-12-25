@@ -1,0 +1,100 @@
+name: "Проверка TikTeam 1.2.72 для Windows"
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/verify-client-1.2.72.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tikteam-defender-client-1.2.72
+  cancel-in-progress: false
+
+jobs:
+  defender:
+    if: github.repository == 'etologin/Tikteam-site' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Verify package and installer pins and scan without executing them
+        id: scan
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $expected = 'ef7d33644761c22db0a436e57101b2440e0c4f13e517ca044760427c8ed49922'
+          $setupHash = '78082200c46a89712bfb6eb95b9fc9809a875f6c4dd470be5781db9a02651d37'
+          $status = Get-MpComputerStatus
+          if (-not $status.AMServiceEnabled -or -not $status.AntivirusEnabled) { throw 'Defender is unavailable' }
+          $fresh = $false
+          for ($i=0; $i -lt 6; $i++) {
+            try {
+              $status = Get-MpComputerStatus -ErrorAction Stop
+              if ($status.AMServiceEnabled -and $status.AntivirusEnabled -and $status.AntivirusSignatureLastUpdated -and
+                  ((Get-Date) - $status.AntivirusSignatureLastUpdated).TotalHours -le 24) {
+                $fresh=$true
+                break
+              }
+              if ($i -eq 0 -or $i -eq 3) { Update-MpSignature -ErrorAction Stop }
+            } catch { Write-Warning 'Waiting for Defender after signature refresh.' }
+            Start-Sleep -Seconds 15
+          }
+          if (-not $fresh) { throw 'Active Defender with current definitions required' }
+          $file = Join-Path $env:RUNNER_TEMP 'TikTeam-client-1.2.72.zip'
+          Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -Uri 'https://updates.tikteam.live/packages/ef7d33644761c22db0a436e57101b2440e0c4f13e517ca044760427c8ed49922.zip' -OutFile $file
+          if ((Get-Item -LiteralPath $file).Length -ne 1127837627 -or (Get-FileHash -LiteralPath $file).Hash -ne $expected) { throw 'Client pin mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'TikTeam-client-1.2.72'
+          Expand-Archive -LiteralPath $file -DestinationPath $folder
+          $installer = Join-Path $folder 'TikTeam.Setup.exe'
+          $count = (Get-ChildItem -LiteralPath $folder -File -Recurse).Count
+          if ($count -ne 3947) { throw 'Extracted inventory mismatch' }
+          if ((Get-Item -LiteralPath $installer).Length -ne 117747177 -or (Get-FileHash -LiteralPath $installer).Hash -ne $setupHash) { throw 'Installer pin mismatch' }
+          function Assert-Inventory {
+            [string[]]$rows = foreach ($item in Get-ChildItem -LiteralPath $folder -File -Force -Recurse) {
+              $relative = $item.FullName.Substring($folder.Length + 1).Replace('\', '/')
+              $digest = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              ($relative, $item.Length, $digest) -join [char]9
+            }
+            [Array]::Sort($rows, [StringComparer]::Ordinal)
+            $bytes = [Text.Encoding]::UTF8.GetBytes(($rows -join [char]10))
+            $hasher = [Security.Cryptography.SHA256]::Create()
+            try { $actual = [BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-', '') }
+            finally { $hasher.Dispose() }
+            if ($rows.Length -ne 3947 -or $actual -ne '73C24B96188A30649CDCB15F0AFFC17E812EE82628D3C836F8CE069053349FB0') { throw 'Signed inventory mismatch' }
+          }
+          Assert-Inventory
+          $scanner = 'C:\ProgramData\Microsoft\Windows Defender\Platform\CurrentVersion\MpCmdRun.exe'
+          if (-not (Test-Path -LiteralPath $scanner)) { $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe' }
+          $output = & $scanner -Scan -ScanType 3 -File $folder -DisableRemediation 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Output $output
+          if ($code -ne 0 -or $output -notmatch 'found no threats') { throw 'Defender did not return a clean scan' }
+          if ((Get-FileHash -LiteralPath $file).Hash -ne $expected -or (Get-FileHash -LiteralPath $installer).Hash -ne $setupHash) { throw 'A pin changed during the scan' }
+          Assert-Inventory
+          $signature = $status.AntivirusSignatureVersion
+          $machine = $env:COMPUTERNAME
+          if ($signature -notmatch '^[0-9]+(\.[0-9]+){3}$' -or $machine -notmatch '^[a-zA-Z0-9_.-]{1,63}$') { throw 'Missing Defender or machine identity' }
+          $result = [ordered]@{
+            Passed=$true; Version='1.2.72'; Sequence=60; RunId=[long]$env:GITHUB_RUN_ID
+            RunAttempt=[int]$env:GITHUB_RUN_ATTEMPT; HeadSha=$env:GITHUB_SHA; SourceCommit='e9c98e86f751d5e69239a6dbcb5faec45a47909d'
+            Sha256=$expected; Bytes=1127837627; SetupSha256=$setupHash; SetupBytes=117747177
+            EnvelopeSha256='533f17ae9b5818600f79c3cdf1017da021ed5c0c620e73a1dc9bc8205a522e88'; ExtractedFiles=$count; SignatureVersion=$signature
+            Machine=$machine; CandidateExecuted=$false; ProtectionSettingsChanged=$false
+          }
+          $proof = $result | ConvertTo-Json -Compress
+          Write-Output ('TIKTEAM_DEFENDER_RESULT=' + $proof)
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ('Defender verified the pinned TikTeam package and installer. ' + $proof)
+          $report = Join-Path $env:RUNNER_TEMP 'independent-defender.json'
+          [IO.File]::WriteAllText($report, $proof, [Text.UTF8Encoding]::new($false))
+          $hash = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
+          "artifact=defender-$env:GITHUB_RUN_ATTEMPT-$signature-$machine-$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding ascii -Append
+
+      - name: Preserve the independent Defender report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.scan.outputs.artifact }}
+          path: ${{ runner.temp }}/independent-defender.json
+          if-no-files-found: error
