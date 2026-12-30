@@ -285,3 +285,12 @@ test("the iPhone guide uses the public iCloud template and hands off only setup 
   assert.deepEqual(go("#https://example.com/"), []);
   assert.deepEqual(go("#" + code.replace("ttsp1.", "ttsc1.")), []);
 });
+
+test("Battle Overlay trial matches the full catalog on both entry pages", () => {
+  for (const [page, label] of [["index.html", "Все паки и эффекты"], ["en/index.html", "All packs and effects"]]) {
+    const html = readFileSync(join(SITE, page), "utf8");
+    assert.ok(html.includes('<dt>Battle Overlay</dt><dd>' + label + '</dd>'));
+    const row = html.match(/<tr><th scope="row">Battle Overlay<\/th>(.*?)<\/tr>/)[1];
+    assert.equal([...row.matchAll(/<td>(.*?)<\/td>/g)][1][1], label);
+  }
+});
