@@ -133,6 +133,35 @@
             <p class="hint">Signing out of the website does not stop the app or your stream.</p>
           </article>
 
+          <section id="partner" class="card--wide partner-card" aria-labelledby="partner-title" hidden>
+            <div class="partner-heading"><h2 id="partner-title">Partner with TikTeam</h2><span>Partner</span></div>
+            <p id="partner-state" role="status" aria-live="polite"></p>
+            <button type="button" class="btn btn--small" id="partner-check" hidden>Refresh status</button>
+            <form id="partner-form" hidden>
+              <p>Tell us about your channel. Your decision will appear here after review.</p>
+              <div class="partner-fields">
+                <label>TikTok username
+                  <input name="handle" placeholder="@creator" autocomplete="off" maxlength="25" pattern="@?[a-zA-Z0-9_.]{1,24}" required>
+                </label>
+                <label>PC streaming software
+                  <select name="software" required>
+                    <option value="">Select software</option>
+                    <option value="studio">TikTok LIVE Studio</option><option value="obs">OBS Studio</option>
+                    <option value="other">Other PC software</option>
+                  </select>
+                </label>
+                <label>Concurrent viewers
+                  <input name="viewers" type="number" min="50" max="100000000" required inputmode="numeric" placeholder="At least 50">
+                </label>
+                <label>Stream topic
+                  <input name="topic" minlength="2" maxlength="120" required placeholder="For example, Minecraft">
+                </label>
+              </div>
+              <label class="partner-agree"><input type="checkbox" name="consent" required><span>I stream from a PC and agree that TikTeam may review my application and contact me at my account email.</span></label>
+              <button class="btn" type="submit">Submit application</button>
+            </form>
+          </section>
+
           <section class="invitation-card card--wide" id="referrals" aria-labelledby="invite-title">
             <div>
               <h2 id="invite-title" data-invite-text="referral.title">Invitations</h2>

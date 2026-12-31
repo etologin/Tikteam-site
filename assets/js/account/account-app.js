@@ -23,6 +23,8 @@ let googleEnabled = null;
 const referralCard = createReferralCard(byId("referrals"));
 let pendingInvitation = readInvitation(new URL(location.href));
 
+let partnerOwner = null;
+let partnerSequence = 0;
 await localizationReady;
 start();
 document.addEventListener('tikteam-language-changed',()=>{if(data?.account)renderDashboard();});
@@ -30,6 +32,16 @@ document.addEventListener('tikteam-language-changed',()=>{if(data?.account)rende
 function start() {
   wireRevealButtons();
   wireTabs();
+  byId("partner-form")?.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!data || data!==partnerOwner) return;
+    const fields = new FormData(event.currentTarget);
+    void requestPartnership(data, { handle: fields.get("handle").trim(), topic: fields.get("topic").trim(),
+      viewers: Number(fields.get("viewers")), software: fields.get("software"), consent: fields.has("consent") });
+  });
+  byId("partner-check")?.addEventListener("click", () => {
+    if (data && data===partnerOwner) void requestPartnership(data);
+  });
   if (MODE === "mock") byId("mode-note").replaceChildren(el("span", t("mode.mock"), "mode-badge"));
   if (MODE !== "mock" && MODE !== "real") { showOnly(VIEWS, "view-disabled"); return; }
   client = createClient({ transport: createTransport(), base: API_BASE });
@@ -94,6 +106,7 @@ async function loadGoogleConfig() {
 }
 
 function dropDashboard() {
+  resetPartnership();
   data = null;
   checkoutOpened = false;
   for (const id of ["modules-list", "packs-list", "devices-list"]) byId(id).replaceChildren();
@@ -411,6 +424,7 @@ function renderDashboard() {
   }
   renderGoogle(plan);
   showOnly(VIEWS, "view-dashboard");
+  renderPartnership(data, plan.loadFeatures);
 }
 
 function renderProfile(plan) {
@@ -567,4 +581,61 @@ async function reloadDevices() {
   data.devices = (await client.get("/account/devices")).body ?? {};
   data.failed.devices = null;
   renderDevices(currentPlan());
+}
+
+function resetPartnership(){
+  partnerSequence++;
+  partnerOwner=null;
+  if (!byId("partner")) return;
+  byId("partner").hidden=true;
+  byId("partner-state").textContent="";
+  byId("partner-form").reset();
+}
+function renderPartnership(owner, confirmed){
+  const card=byId("partner");
+  if (!card || partnerOwner===owner) return;
+  resetPartnership();
+  partnerOwner=owner;
+  card.hidden=false;
+  byId("partner-form").hidden=byId("partner-check").hidden=true;
+  if (location.hash==="#partner") card.scrollIntoView({block:"start"});
+  if (!confirmed) {
+    byId("partner-state").textContent = document.documentElement.lang==="ru" ?
+      "Подтвердите почту аккаунта, чтобы подать заявку." : "Verify your account email to apply.";
+    return;
+  }
+  void requestPartnership(owner);
+}
+async function requestPartnership(owner, payload){
+  const ticket=++partnerSequence;
+  const current=()=>ticket===partnerSequence && owner===data && owner===partnerOwner;
+  const form=byId("partner-form"), note=byId("partner-state"), check=byId("partner-check");
+  const text=(ru,en)=>document.documentElement.lang==="ru"?ru:en;
+  const submit=form.querySelector('button[type="submit"]');
+  check.disabled=submit.disabled=true;
+  note.textContent=payload?text("Отправляем заявку…","Submitting…"):text("Проверяем статус…","Checking status…");
+  try {
+    const response=payload?await client.post("/partnership",payload):await client.get("/partnership");
+    if (!current())return;
+    const status=response.body?.status;
+    const messages={
+      none:text("Для стримеров TikTok LIVE с ПК и аудиторией от 50 одновременных зрителей.","For TikTok LIVE creators streaming from a PC with at least 50 concurrent viewers."),
+      pending:text("Заявка на рассмотрении. Решение появится здесь.","Application under review. Check back here for the decision."),
+      approved:text("Заявка одобрена. В списке эфиров рядом с вашим ником появится плашка Partner.","Approved. Your name in the live directory will show a Partner badge."),
+      rejected:text("Заявка отклонена. Если данные изменились, обратитесь в поддержку.","Application declined. Contact support if your details have changed.")
+    };
+    if (!Object.hasOwn(messages,status))throw new Error("status");
+    note.textContent=messages[status];
+    form.hidden=status!=="none";
+    if(form.hidden)form.reset();
+    check.hidden=status==="none";
+  }catch(error){
+    if (!current())return;
+    check.hidden=false;
+    note.textContent=error.status===400?text("Проверьте ник, число зрителей и тематику.","Check your username, audience and topic."):
+      error.status===401 || error.status===403?text("Обновите страницу и проверьте вход в аккаунт.","Refresh this page and check your sign-in."):
+      text("Нет подтверждения от сервера. Обновите статус.","Could not confirm your application. Refresh the status.");
+  }finally{
+    if (current())check.disabled=submit.disabled=false;
+  }
 }
